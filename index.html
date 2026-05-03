@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>SysCobFact DGI</title>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+    body{font-family:'Segoe UI',sans-serif;background:#0d1b4b;min-height:100vh}
+
+    .vista{display:none}
+    .vista.activa{display:flex;flex-direction:column;min-height:100vh}
+
+    /* ══════ LOGIN ══════ */
+    #vLogin{
+      align-items:center;justify-content:center;padding:24px 20px;
+      background:linear-gradient(160deg,#0d1b4b 0%,#1a237e 50%,#1565c0 100%);
+    }
+    .logo{text-align:center;margin-bottom:28px}
+    .logo-icon{font-size:58px}
+    .logo-titulo{color:#fff;font-size:24px;font-weight:700;margin-top:8px}
+    .logo-sub{color:rgba(255,255,255,.6);font-size:13px;margin-top:4px}
+    .card{background:#fff;border-radius:22px;padding:28px 22px;width:100%;max-width:380px;box-shadow:0 24px 64px rgba(0,0,0,.4)}
+    .tabs{display:flex;background:#f0f4ff;border-radius:12px;padding:4px;margin-bottom:20px}
+    .tab{flex:1;padding:10px;text-align:center;border:none;border-radius:9px;font-size:14px;font-weight:600;cursor:pointer;color:#888;background:transparent}
+    .tab.on{background:#1a237e;color:#fff}
+    .panel{display:none}.panel.on{display:block}
+    .campo{margin-bottom:13px}
+    .campo label{display:block;font-size:12px;font-weight:600;color:#666;margin-bottom:5px}
+    .campo input{width:100%;padding:13px 14px;border:1.5px solid #e5e5e5;border-radius:10px;font-size:15px;color:#222;background:#fafafa;outline:none}
+    .campo input:focus{border-color:#1a237e;background:#fff}
+    .btnMain{width:100%;padding:15px;background:#1a237e;color:#fff;border:none;border-radius:12px;font-size:16px;font-weight:700;cursor:pointer;margin-top:6px;display:flex;align-items:center;justify-content:center;gap:8px}
+    .btnMain:disabled{opacity:.6}
+    .msg{padding:11px 14px;border-radius:10px;font-size:13px;margin-top:12px;text-align:center;display:none;line-height:1.5}
+    .msg.error{display:block;background:#ffebee;color:#c62828}
+    .msg.ok{display:block;background:#e8f5e9;color:#2e7d32}
+    .msg.info{display:block;background:#e3f2fd;color:#1565c0}
+
+    /* ══════ SCANNER ══════ */
+    #vScanner{background:#000;flex-direction:column;position:relative}
+
+    .scanHeader{
+      background:linear-gradient(135deg,#1a237e,#1565c0);
+      padding:14px 16px;display:flex;align-items:center;
+      justify-content:space-between;flex-shrink:0;
+      padding-top:max(14px,env(safe-area-inset-top));
+      position:relative;z-index:100;
+    }
+    .scanEmpresa{color:#fff;font-size:15px;font-weight:700}
+    .scanUsuario{color:rgba(255,255,255,.65);font-size:12px;margin-top:2px}
+    .btnSalir{background:rgba(255,255,255,.2);border:none;color:#fff;padding:8px 12px;border-radius:8px;font-size:13px;cursor:pointer}
+
+    /* html5-qrcode — dejar que tome su espacio natural */
+    #reader{
+      width:100%;
+      flex:1;
+      background:#000;
+    }
+
+    /* Ocultar solo los controles de html5-qrcode que no necesitamos */
+    #reader__dashboard{ display:none!important }
+    #reader__header_message{ display:none!important }
+
+    /* Video que genera html5-qrcode — ocupar todo */
+    #reader video{
+      width:100%!important;
+      max-height:none!important;
+    }
+
+    /* ══ OVERLAY DEL MARCO — encima de todo, pointer-events none ══ */
+    #scanOverlay{
+      position:fixed;
+      top:0;left:0;right:0;bottom:0;
+      z-index:50;
+      pointer-events:none;
+      display:none;
+    }
+    #scanOverlay.on{ display:block; }
+
+    /* Sombra superior */
+    .ov-top{
+      position:absolute;
+      top:0;left:0;right:0;
+      background:rgba(0,0,0,0.55);
+    }
+    /* Sombra inferior */
+    .ov-bot{
+      position:absolute;
+      bottom:0;left:0;right:0;
+      background:rgba(0,0,0,0.55);
+    }
+    /* Sombra izquierda */
+    .ov-izq{
+      position:absolute;
+      left:0;
+      background:rgba(0,0,0,0.55);
+      width:calc((100% - 260px)/2);
+    }
+    /* Sombra derecha */
+    .ov-der{
+      position:absolute;
+      right:0;
+      background:rgba(0,0,0,0.55);
+      width:calc((100% - 260px)/2);
+    }
+    /* Visor — área transparente */
+    .ov-visor{
+      position:absolute;
+      width:260px;height:260px;
+      left:50%;top:50%;
+      transform:translate(-50%,-50%);
+    }
+    /* Esquinas */
+    .co{position:absolute;width:28px;height:28px;border-color:#00e5ff;border-style:solid;border-width:0}
+    .co.tl{top:0;left:0;border-top-width:3px;border-left-width:3px;border-radius:3px 0 0 0}
+    .co.tr{top:0;right:0;border-top-width:3px;border-right-width:3px;border-radius:0 3px 0 0}
+    .co.bl{bottom:0;left:0;border-bottom-width:3px;border-left-width:3px;border-radius:0 0 0 3px}
+    .co.br{bottom:0;right:0;border-bottom-width:3px;border-right-width:3px;border-radius:0 0 3px 0}
+    /* Línea de escaneo */
+    .scan-linea{
+      position:absolute;
+      left:6px;right:6px;height:2px;
+      background:linear-gradient(90deg,transparent,#00e5ff,transparent);
+      animation:escanear 2s linear infinite;
+    }
+    @keyframes escanear{
+      0%  {top:6px}
+      100%{top:248px}
+    }
+    /* Hint */
+    .scan-hint{
+      position:absolute;
+      bottom:-44px;left:50%;
+      transform:translateX(-50%);
+      color:#fff;font-size:13px;
+      white-space:nowrap;
+      background:rgba(0,0,0,.65);
+      padding:8px 18px;border-radius:24px;
+    }
+
+    /* Footer — encima del overlay */
+    .scanFooter{
+      background:rgba(0,0,0,.9);
+      padding:14px 20px;flex-shrink:0;
+      padding-bottom:max(14px,env(safe-area-inset-bottom));
+      position:relative;z-index:100;
+    }
+    .contador{display:flex;align-items:center;justify-content:center;gap:10px;color:#fff;font-size:14px;margin-bottom:10px}
+    .contNum{background:#1a237e;color:#fff;font-weight:700;font-size:18px;width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center}
+    .ultimaCaptura{background:rgba(255,255,255,.1);border-radius:10px;padding:10px 14px;display:none}
+    .ultimaCaptura.on{display:block}
+    .ultimaLabel{color:rgba(255,255,255,.6);font-size:11px;margin-bottom:3px}
+    .ultimaCufe{color:#00e5ff;font-family:monospace;font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+    /* ══════ MODAL ══════ */
+    .modalBg{display:none;position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:300;align-items:flex-end;justify-content:center}
+    .modalBg.on{display:flex}
+    .modalBox{background:#fff;border-radius:22px 22px 0 0;padding:24px 22px 40px;width:100%;max-width:480px;animation:subir .25s ease}
+    @keyframes subir{from{transform:translateY(100%)}to{transform:translateY(0)}}
+    .modalTitulo{font-size:19px;font-weight:700;color:#1a237e;margin-bottom:14px}
+    .cufePrev{background:#f0f4ff;border-radius:10px;padding:12px 14px;margin-bottom:16px}
+    .cufePrevLabel{font-size:11px;color:#888;font-weight:600;margin-bottom:4px}
+    .cufePrevTexto{font-family:monospace;font-size:12px;color:#1a237e;font-weight:700;word-break:break-all;line-height:1.6}
+    .modalBtns{display:flex;gap:10px}
+    .btnCancelar{flex:1;padding:14px;border:1.5px solid #ddd;border-radius:11px;background:#fff;font-size:15px;font-weight:600;color:#555;cursor:pointer}
+    .btnConfirmar{flex:2;padding:14px;background:#1a237e;border:none;border-radius:11px;color:#fff;font-size:15px;font-weight:700;cursor:pointer}
+    .btnConfirmar:disabled{opacity:.6}
+
+    /* ══════ TOAST ══════ */
+    .toast{position:fixed;bottom:110px;left:50%;transform:translateX(-50%);padding:11px 22px;border-radius:24px;font-size:14px;font-weight:600;color:#fff;z-index:999;opacity:0;transition:opacity .3s;pointer-events:none;max-width:88vw;text-align:center}
+    .toast.on{opacity:1}
+    .toast.ok{background:#2e7d32}
+    .toast.err{background:#c62828}
+    .toast.dup{background:#e65100}
+  </style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<div id="vLogin" class="vista activa">
+  <div class="logo">
+    <div class="logo-icon">📊</div>
+    <div class="logo-titulo">SysCobFact DGI</div>
+    <div class="logo-sub">Captura de Facturas · Panamá</div>
+  </div>
+  <div class="card">
+    <div class="tabs">
+      <button class="tab on" onclick="cambiarTab('Login',this)">Ingresar</button>
+      <button class="tab"    onclick="cambiarTab('Reg',this)">Registrarse</button>
+    </div>
+    <div id="pnLogin" class="panel on">
+      <div class="campo"><label>Correo electrónico</label>
+        <input type="email" id="lEmail" placeholder="correo@empresa.com" autocomplete="email"></div>
+      <div class="campo"><label>Contraseña</label>
+        <input type="password" id="lPass" placeholder="••••••••" autocomplete="current-password"></div>
+      <button class="btnMain" id="btnLogin" onclick="doLogin()"><span>Ingresar</span><span>→</span></button>
+      <div class="msg" id="msgLogin"></div>
+    </div>
+    <div id="pnReg" class="panel">
+      <div class="campo"><label>Nombre completo</label>
+        <input type="text" id="rNombre" placeholder="Juan Pérez"></div>
+      <div class="campo"><label>Correo electrónico</label>
+        <input type="email" id="rEmail" placeholder="correo@empresa.com"></div>
+      <div class="campo"><label>Contraseña</label>
+        <input type="password" id="rPass" placeholder="Mínimo 6 caracteres"></div>
+      <div class="campo"><label>Código de empresa</label>
+        <input type="text" id="rCodigo" placeholder="Lo da el administrador" autocomplete="off"></div>
+      <button class="btnMain" id="btnReg" onclick="doRegistro()"><span>Crear cuenta</span><span>→</span></button>
+      <div class="msg" id="msgReg"></div>
+    </div>
+  </div>
+</div>
+
+<!-- SCANNER -->
+<div id="vScanner" class="vista">
+  <div class="scanHeader">
+    <div>
+      <div class="scanEmpresa" id="scanEmpresa">Cargando...</div>
+      <div class="scanUsuario" id="scanUsuario"></div>
+    </div>
+    <button class="btnSalir" onclick="doLogout()">🚪 Salir</button>
+  </div>
+
+  <!-- html5-qrcode dibuja el video aquí sin interferencia -->
+  <div id="reader"></div>
+
+  <div class="scanFooter">
+    <div class="contador">
+      <div class="contNum" id="contNum">0</div>
+      <span>factura(s) guardada(s) en esta sesión</span>
+    </div>
+    <div class="ultimaCaptura" id="ultimaCaptura">
+      <div class="ultimaLabel">Última captura:</div>
+      <div class="ultimaCufe" id="ultimaCufe"></div>
+    </div>
+  </div>
+</div>
+
+<!-- OVERLAY DEL MARCO — separado del scanner, encima de todo -->
+<div id="scanOverlay">
+  <!-- Sombras calculadas por JS -->
+  <div class="ov-top"  id="ovTop"></div>
+  <div class="ov-bot"  id="ovBot"></div>
+  <div class="ov-izq"  id="ovIzq"></div>
+  <div class="ov-der"  id="ovDer"></div>
+  <!-- Visor con esquinas y línea -->
+  <div class="ov-visor" id="ovVisor">
+    <div class="co tl"></div>
+    <div class="co tr"></div>
+    <div class="co bl"></div>
+    <div class="co br"></div>
+    <div class="scan-linea"></div>
+    <div class="scan-hint">📲 Apunta al QR de la factura</div>
+  </div>
+</div>
+
+<!-- MODAL -->
+<div class="modalBg" id="modal">
+  <div class="modalBox">
+    <div class="modalTitulo">📲 Factura Detectada</div>
+    <div class="cufePrev">
+      <div class="cufePrevLabel">CUFE extraído:</div>
+      <div class="cufePrevTexto" id="modalCufe"></div>
+    </div>
+    <div class="modalBtns">
+      <button class="btnCancelar"  onclick="cancelar()">Cancelar</button>
+      <button class="btnConfirmar" id="btnConfirmar" onclick="guardar()">💾 Guardar</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const SUPABASE_URL = 'https://qybmemdzfdxiqpivzwxd.supabase.co';
+const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InF5Ym1lbWR6ZmR4aXFwaXZ6d3hkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjM1MDQwMjMsImV4cCI6MjA3OTA4MDAyM30.whVF6VD80g60XXmdpDppg5Lwo-GEY-YJqo-4k3DRv7Q';
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+let empresaId=null, authUserId=null, cufeDetect=null, sesionCount=0, html5QrCode=null;
+
+window.onload = async function(){
+  const {data:{session}} = await sb.auth.getSession();
+  if(session){ authUserId=session.user.id; await abrirScanner(); }
+};
+
+function posicionarOverlay(){
+  const vh = window.innerHeight;
+  const vw = window.innerWidth;
+  const visor = 260;
+  const centroY = vh / 2;
+  const headerH = document.querySelector('.scanHeader')?.offsetHeight || 60;
+  const footerH = document.querySelector('.scanFooter')?.offsetHeight || 100;
+
+  // El visor se centra en el área de la cámara
+  const camTop = headerH;
+  const camH   = vh - headerH - footerH;
+  const visorTop = camTop + (camH - visor) / 2;
+  const visorLeft = (vw - visor) / 2;
+
+  document.getElementById('ovTop').style.cssText  = `top:0;height:${visorTop}px`;
+  document.getElementById('ovBot').style.cssText  = `bottom:0;height:${vh - visorTop - visor}px`;
+  document.getElementById('ovIzq').style.cssText  = `top:${visorTop}px;height:${visor}px;width:${visorLeft}px`;
+  document.getElementById('ovDer').style.cssText  = `top:${visorTop}px;height:${visor}px;right:0;width:${vw - visorLeft - visor}px`;
+  document.getElementById('ovVisor').style.cssText = `position:absolute;top:${visorTop}px;left:${visorLeft}px;width:${visor}px;height:${visor}px`;
+}
+
+function ir(vistaId){
+  document.querySelectorAll('.vista').forEach(v=>v.classList.remove('activa'));
+  document.getElementById(vistaId).classList.add('activa');
+}
+
+function cambiarTab(cual, btn){
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('on'));
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('on'));
+  document.getElementById('pn'+cual).classList.add('on');
+  btn.classList.add('on');
+}
+
+function setMsg(id,txt,tipo){
+  const el=document.getElementById(id);
+  el.textContent=txt; el.className='msg '+tipo;
+}
+
+async function doLogin(){
+  const email=document.getElementById('lEmail').value.trim();
+  const pass=document.getElementById('lPass').value;
+  if(!email||!pass){setMsg('msgLogin','Completa todos los campos','error');return;}
+  const btn=document.getElementById('btnLogin');
+  btn.disabled=true; btn.innerHTML='<span>Verificando...</span>';
+  try{
+    const {data,error}=await sb.auth.signInWithPassword({email,password:pass});
+    if(error) throw error;
+    authUserId=data.user.id;
+    await abrirScanner();
+  }catch(e){
+    setMsg('msgLogin',e.message.includes('Invalid')?'❌ Correo o contraseña incorrectos':'❌ '+e.message,'error');
+    btn.disabled=false; btn.innerHTML='<span>Ingresar</span><span>→</span>';
+  }
+}
+
+async function doRegistro(){
+  const nombre=document.getElementById('rNombre').value.trim();
+  const email=document.getElementById('rEmail').value.trim();
+  const pass=document.getElementById('rPass').value;
+  const codigo=document.getElementById('rCodigo').value.trim();
+  if(!nombre||!email||!pass||!codigo){setMsg('msgReg','Completa todos los campos','error');return;}
+  if(pass.length<6){setMsg('msgReg','Mínimo 6 caracteres','error');return;}
+  const btn=document.getElementById('btnReg');
+  btn.disabled=true; btn.innerHTML='<span>Verificando...</span>';
+  setMsg('msgReg','Validando empresa...','info');
+  try{
+    const {data:emp,error:errEmp}=await sb.from('empresas').select('id,razon_social').eq('no_cia',codigo).eq('activo',true).single();
+    if(errEmp||!emp) throw new Error('Código de empresa inválido');
+    setMsg('msgReg','✅ '+emp.razon_social+' — Creando cuenta...','info');
+    const {data:authData,error:errAuth}=await sb.auth.signUp({email,password:pass,options:{data:{nombre}}});
+    if(errAuth) throw errAuth;
+    const {error:errU}=await sb.from('usuarios').insert({email,nombre,empresa_id:emp.id,auth_user_id:authData.user.id,rol:'usuario',activo:true});
+    if(errU) throw errU;
+    setMsg('msgReg','✅ Cuenta creada. Ya puedes ingresar.','ok');
+    setTimeout(()=>cambiarTab('Login',document.querySelectorAll('.tab')[0]),1800);
+  }catch(e){
+    setMsg('msgReg','❌ '+e.message,'error');
+  }finally{
+    btn.disabled=false; btn.innerHTML='<span>Crear cuenta</span><span>→</span>';
+  }
+}
+
+async function abrirScanner(){
+  const {data:usuario}=await sb.from('usuarios').select('nombre,empresa_id,empresas(razon_social)').eq('auth_user_id',authUserId).single();
+  if(!usuario){await sb.auth.signOut();return;}
+  empresaId=usuario.empresa_id;
+  document.getElementById('scanEmpresa').textContent=usuario.empresas.razon_social;
+  document.getElementById('scanUsuario').textContent='👤 '+usuario.nombre;
+  ir('vScanner');
+  // Mostrar overlay y posicionarlo después de que el DOM renderice
+  setTimeout(()=>{
+    document.getElementById('scanOverlay').classList.add('on');
+    posicionarOverlay();
+    iniciarEscaneo();
+  }, 300);
+}
+
+function iniciarEscaneo(){
+  document.getElementById('reader').innerHTML='';
+  html5QrCode = new Html5Qrcode('reader');
+  html5QrCode.start(
+    { facingMode:'environment' },
+    { fps:10, qrbox:{width:260,height:260} },
+    (decodedText)=>{
+      const urlNorm = normalizarQR(decodedText);
+      try{
+        const cufe = extraerCUFE(urlNorm);
+        cufeDetect = cufe;
+        html5QrCode.stop()
+          .then(()=>abrirModal(cufe))
+          .catch(()=>abrirModal(cufe));
+      }catch(e){ /* seguir */ }
+    },
+    ()=>{}
+  ).catch(err=>{
+    document.getElementById('scanUsuario').textContent='⚠️ Active la cámara en los permisos';
+    console.error(err);
+  });
+}
+
+function normalizarQR(qrRaw){
+  qrRaw=qrRaw.trim();
+  if(qrRaw.startsWith('https://dgi-fep.mef.gob.pa/')||qrRaw.startsWith('https://dgi.fep.mef.gob.pa/')) return qrRaw;
+  let l=qrRaw
+    .replace('httpsÑ--','https://').replace('httpÑ--','http://')
+    .replace(/¿/g,'=').replace(/'/g,'-').replace(/_/g,'?')
+    .replace(/`/g,'/').replace(/–/g,'-').replace(/—/g,'-').replace(/\s+/g,'');
+  l=l.replace(/https:\/\/dgi[\W_]*fep[\W_]*mef[\W_]*gob[\W_]*pa/gi,'https://dgi-fep.mef.gob.pa');
+  return l;
+}
+
+function extraerCUFE(texto){
+  let m=texto.match(/chFE[=:]([A-Z0-9\-]+)/i);
+  if(m?.[1]?.length>=40) return m[1];
+  m=texto.match(/(FE[0-9A-Z\-]{40,})/i);
+  if(m?.[1]) return m[1];
+  const l=texto.trim();
+  if(l.length>=40&&/^[A-Z0-9\-]+$/i.test(l)) return l;
+  throw new Error('No es QR DGI');
+}
+
+function abrirModal(cufe){
+  document.getElementById('modalCufe').textContent=cufe;
+  document.getElementById('modal').classList.add('on');
+}
+
+function cancelar(){
+  document.getElementById('modal').classList.remove('on');
+  cufeDetect=null;
+  setTimeout(iniciarEscaneo,500);
+}
+
+async function guardar(){
+  if(!cufeDetect) return;
+  const btn=document.getElementById('btnConfirmar');
+  btn.disabled=true; btn.textContent='Guardando...';
+  try{
+    const {data:existe}=await sb.from('facturas_electronicas').select('id').eq('cufe',cufeDetect).eq('empresa_id',empresaId).maybeSingle();
+    if(existe){
+      document.getElementById('modal').classList.remove('on');
+      showToast('⚠️ Factura ya capturada anteriormente','dup');
+      cufeDetect=null; setTimeout(iniciarEscaneo,500); return;
+    }
+    const {error}=await sb.from('facturas_electronicas').insert({
+      cufe:cufeDetect,ruc_proveedor:'',nombre_proveedor:'',numero_factura:'',
+      fecha_emision:new Date().toISOString().split('T')[0],
+      monto_subtotal:0,monto_itbms:0,monto_total:0,
+      estado_ocr:'PENDIENTE',estado_contable:'PENDIENTE',
+      usuario_escaneo:authUserId,empresa_id:empresaId,
+      metodo_captura:'QR',usuario_captura_id:authUserId,
+    });
+    if(error) throw error;
+    sesionCount++;
+    document.getElementById('contNum').textContent=sesionCount;
+    document.getElementById('ultimaCufe').textContent=cufeDetect;
+    document.getElementById('ultimaCaptura').classList.add('on');
+    document.getElementById('modal').classList.remove('on');
+    showToast('✅ Factura guardada correctamente','ok');
+  }catch(e){
+    showToast('❌ '+e.message,'err');
+  }finally{
+    btn.disabled=false; btn.textContent='💾 Guardar';
+    cufeDetect=null; setTimeout(iniciarEscaneo,500);
+  }
+}
+
+async function doLogout(){
+  if(!confirm('¿Cerrar sesión?')) return;
+  document.getElementById('scanOverlay').classList.remove('on');
+  if(html5QrCode) await html5QrCode.stop().catch(()=>{});
+  await sb.auth.signOut(); location.reload();
+}
+
+function showToast(txt,tipo){
+  const el=document.getElementById('toast');
+  el.textContent=txt; el.className='toast on '+tipo;
+  setTimeout(()=>el.className='toast',3500);
+}
+
+window.addEventListener('resize',posicionarOverlay);
+
+document.addEventListener('keypress',e=>{
+  if(e.key!=='Enter') return;
+  if(document.getElementById('pnLogin').classList.contains('on')) doLogin();
+  else doRegistro();
+});
+</script>
+</body>
+</html>
